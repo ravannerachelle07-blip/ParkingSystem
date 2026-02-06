@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <meta charset="UTF-8" />
+
+  <title>Blockchain-Based Parking Management System for Mauritius</title>
+
+  <!-- Ethers.js library for blockchain interaction -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.10.0/dist/ethers.umd.min.js"></script>
+
+  <style>
+   
+    * { box-sizing: border-box; }
+
+    /* Page background and layout */
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(135deg, #1f2933, #0f172a);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+  
+    .app {
+      width: 480px;
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.4);
+      overflow: hidden;
+    }
+
+   
+    .header {
+      background: linear-gradient(135deg, #0b3c5d, #0ea5e9);
+      color: #ffffff;
+      padding: 24px;
+      text-align: center;
+      position: relative;
+    }
+
+    /* Decorative road-style line under header */
+    .header::after {
+      content: "";
+      position: absolute;
+      bottom: -12px;
+      left: 0;
+      width: 100%;
+      height: 12px;
+      background: repeating-linear-gradient(
+        90deg,
+        #facc15,
+        #facc15 18px,
+        #020617 18px,
+        #020617 36px
+      );
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .content {
+      padding: 28px;
+    }
+
+
+    .account {
+      background: #f8fafc;
+      border-left: 5px solid #0ea5e9;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      word-break: break-all;
+      margin-bottom: 18px;
+      color: #020617;
+    }
+
+    label {
+      font-size: 13px;
+      color: #334155;
+    }
+
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border-radius: 10px;
+      border: 1px solid #94a3b8;
+      font-size: 14px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #0ea5e9;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #22c55e);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      border: 2px solid #0ea5e9;
+      color: #0b3c5d;
+    }
+
+    /* Layout for check-in and check-out buttons */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Status message styling */
+    .status {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: #f8fafc;
+      border-left: 6px solid #94a3b8;
+    }
+
+    .status.success { border-left-color: #22c55e; color: #166534; }
+    .status.error   { border-left-color: #ef4444; color: #7f1d1d; }
+    .status.pending { border-left-color: #facc15; color: #92400e; }
+
+    /* Parking history section */
+    .history {
+      margin-top: 16px;
+    }
+
+    .history-card {
+      background: #f1f5f9;
+      border-left: 5px solid #0ea5e9;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 14px;
+      font-size: 11px;
+      background: #f8fafc;
+      color: #64748b;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>Blockchain-Based Parking Management System</h1>
+  </div>
+
+  <div class="content">
+
+    <!-- Button to connect MetaMask wallet -->
+    <button class="btn btn-primary" onclick="connectWallet()">🔗 Connect Wallet</button>
+
+    <!-- Displays connected wallet address -->
+    <div class="account" id="account">Wallet not connected</div>
+
+    <!-- Parking slot input -->
+    <label>Parking Slot Number</label>
+    <input id="slotId" type="number" placeholder="e.g. 0" />
+
+    <!-- Check-in and check-out actions -->
+    <div class="grid">
+      <button class="btn btn-secondary" onclick="checkIn()">🅿️ Vehicle Check-In</button>
+      <button class="btn btn-secondary" onclick="checkOut()">💳 Vehicle Check-Out</button>
+    </div>
+
+    <!-- Load parking history -->
+    <button class="btn btn-primary" onclick="loadHistory()">📜 View Parking Records</button>
+
+    <!-- Parking history container -->
+    <div class="history" id="history"></div>
+
+    <!-- Status messages -->
+    <div class="status" id="status"></div>
+  </div>
+
+
+  <div class="footer">
+    Blockchain Smart Parking • Mauritius
+  </div>
+
+</div>
+
+<script>
+  /* Address of the deployed smart contract */
+  const CONTRACT_ADDRESS = "0xa3087311D5E77Af3e888aF623aA1cC04eb58403A";
+
+  /* Smart contract ABI */
+  const ABI = [
+    "function checkIn(uint256 slotId)",
+    "function checkOut(uint256 slotId) payable",
+    "function getHistory(address driver) view returns (tuple(uint256 slotId,uint256 checkIn,uint256 checkOut,uint256 amountPaid)[])"
+  ];
+
+  let provider, signer, contract;
+
+  /* Updates status messages on the UI */
+  function setStatus(msg, type="") {
+    const el = document.getElementById("status");
+    el.className = "status " + type;
+    el.innerText = msg;
+  }
+
+  /* Connects MetaMask wallet */
+  async function connectWallet() {
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = await provider.getSigner();
+    document.getElementById("account").innerText = await signer.getAddress();
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    setStatus("Wallet connected successfully", "success");
+  }
+
+  /* Checks in of a parking slot */
+  async function checkIn() {
+    const slotId = Number(document.getElementById("slotId").value);
+    try {
+      setStatus("Waiting for confirmation…", "pending");
+      const tx = await contract.checkIn(slotId);
+      await tx.wait();
+      setStatus("Vehicle checked in successfully", "success");
+    } catch (e) {
+      setStatus(e.reason || e.message, "error");
+    }
+  }
+
+  /* Checks out and pays parking fee */
+  async function checkOut() {
+    const slotId = Number(document.getElementById("slotId").value);
+    try {
+      setStatus("Processing parking payment…", "pending");
+      const tx = await contract.checkOut(slotId, { value: ethers.parseUnits("10", "wei") });
+      await tx.wait();
+      setStatus("Vehicle checked out and payment confirmed", "success");
+    } catch (e) {
+      setStatus(e.reason || e.message, "error");
+    }
+  }
+
+  /* Loads parking history for the connected user */
+  async function loadHistory() {
+    const records = await contract.getHistory(await signer.getAddress());
+    const container = document.getElementById("history");
+    container.innerHTML = "";
+
+    if (records.length === 0) {
+      container.innerHTML = "<div class='history-card'>No parking records found</div>";
+      return;
+    }
+
+    records.forEach((r, i) => {
+      const div = document.createElement("div");
+      div.className = "history-card";
+      div.innerText = `#${i} • Slot ${r.slotId} • Paid ${r.amountPaid} wei`;
+      container.appendChild(div);
+    });
+  }
+</script>
+</body>
+</html>
